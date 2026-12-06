@@ -1,0 +1,14 @@
+#!/bin/bash
+# 卸载后：按用户选择处理数据
+set -u
+
+APP_NAME="${TRIM_APPNAME:-ShanYu-Collection}"
+APP_ROOT="/var/apps/${APP_NAME}"
+SHARE_DIR="${APP_ROOT}/shares/shanyu-data"
+DATA_ACTION="${wizard_data_action:-keep}"
+
+if [ "${DATA_ACTION}" = "delete" ]; then
+    rm -rf "${SHARE_DIR}" 2>/dev/null || true
+    rm -rf "${TRIM_PKGVAR:-${APP_ROOT}/var}" 2>/dev/null || true
+fi
+exit 0

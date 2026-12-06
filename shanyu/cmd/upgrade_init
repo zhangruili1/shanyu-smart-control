@@ -1,0 +1,22 @@
+#!/bin/bash
+# 升级前：备份按钮配置
+set -u
+
+APP_NAME="${TRIM_APPNAME:-ShanYu-Collection}"
+APP_ROOT="/var/apps/${APP_NAME}"
+PKG_VAR="${TRIM_PKGVAR:-${APP_ROOT}/var}"
+LOG_FILE="${PKG_VAR}/shanyu.log"
+SHARE_DIR="${APP_ROOT}/shares/shanyu-data"
+BACKUP_DIR="${PKG_VAR}/backup"
+
+mkdir -p "${BACKUP_DIR}" 2>/dev/null || true
+
+if [ -f "${SHARE_DIR}/data.json" ]; then
+    cp -f "${SHARE_DIR}/data.json" "${BACKUP_DIR}/data-${TRIM_OLD_APPVER:-unknown}.json" 2>/dev/null || true
+fi
+if [ -f "${PKG_VAR}/data/data.json" ]; then
+    cp -f "${PKG_VAR}/data/data.json" "${BACKUP_DIR}/data-var-${TRIM_OLD_APPVER:-unknown}.json" 2>/dev/null || true
+fi
+
+echo "$(date '+%Y-%m-%d %H:%M:%S') - [upgrade] ${TRIM_OLD_APPVER:-未知} -> ${TRIM_APPVER:-未知} 配置已备份" >> "${LOG_FILE}" 2>/dev/null || true
+exit 0

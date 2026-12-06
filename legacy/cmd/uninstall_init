@@ -1,0 +1,22 @@
+#!/bin/bash
+# 卸载前：确保服务已停止
+set -u
+
+APP_NAME="${TRIM_APPNAME:-ShanYu-Collection}"
+APP_ROOT="/var/apps/${APP_NAME}"
+LOG_FILE="${TRIM_PKGVAR:-${APP_ROOT}/var}/shanyu.log"
+
+if [ -x "${APP_ROOT}/cmd/main" ]; then
+    "${APP_ROOT}/cmd/main" stop >> "${LOG_FILE}" 2>&1 || true
+fi
+
+# 兜底清理残留进程
+PID_FILE="${TRIM_PKGVAR:-${APP_ROOT}/var}/shanyu.pid"
+if [ -f "${PID_FILE}" ]; then
+    pid="$(cat "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
+    if [ -n "${pid}" ]; then
+        kill -9 "${pid}" 2>/dev/null || true
+    fi
+    rm -f "${PID_FILE}"
+fi
+exit 0

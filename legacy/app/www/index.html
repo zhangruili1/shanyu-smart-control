@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf1ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ShanYu">
+<meta name="description" content="山屿智控 · 局域网唤醒、智慧农场监测与广播指令中心">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="favicon.png">
+<link rel="stylesheet" href="styles.css">
+<title>山屿智控 · 局域网唤醒与远程关机</title>
+</head>
+<body>
+<div class="bg-orb orb-a"></div>
+<div class="bg-orb orb-b"></div>
+<div class="bg-orb orb-c"></div>
+
+<div class="page">
+  <div class="chrome-pill">FPK 广播控制台 · 局域网唤醒中心</div>
+
+  <div class="shell">
+    <!-- 左侧导航 -->
+    <aside class="rail">
+      <div class="rail-logo" title="山屿智控"><span data-icon="power" data-size="22"></span></div>
+      <nav class="rail-nav">
+        <button class="rail-btn" data-view="home" data-scope="all" title="全部设备"><span data-icon="grid"></span></button>
+        <button class="rail-btn" data-view="home" data-scope="rooms" title="按分组浏览"><span data-icon="folder"></span></button>
+        <button class="rail-btn" data-view="home" data-scope="online" title="仅在线设备"><span data-icon="wifi"></span></button>
+        <button class="rail-btn" data-view="farm" title="智慧农场 · 环境监测"><span data-icon="sprout"></span></button>
+        <button class="rail-btn" data-view="api" title="API 接口 · 开发板对接"><span data-icon="code"></span></button>
+        <button class="rail-btn" id="railRefresh" title="刷新"><span data-icon="refresh"></span></button>
+      </nav>
+      <div class="rail-spacer"></div>
+      <button class="rail-btn" id="railSettings" title="设置"><span data-icon="gear"></span></button>
+      <button class="rail-btn" id="railTheme" title="切换主题"><span data-icon="moon"></span></button>
+      <button class="rail-btn" id="railLogout" title="退出登录"><span data-icon="logout"></span></button>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-logo"><span data-icon="power" data-size="18"></span></span>
+          <h1>山屿智控</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="ghost-icon" id="btnSearch" title="搜索"><span data-icon="search"></span></button>
+          <button class="ghost-icon" id="btnTheme" title="切换主题"><span data-icon="sun"></span></button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <h2 id="heroTitle">山屿智控 <span>局域网唤醒 · 远程关机</span></h2>
+        <p class="hero-sub" id="heroSub">局域网唤醒与广播指令中心</p>
+        <div class="search-row" id="searchRow" hidden>
+          <span data-icon="search"></span>
+          <input type="text" id="searchInput" placeholder="搜索名称 / MAC / 分组 / 备注" spellcheck="false">
+          <button class="link-btn" id="btnClearSearch" type="button">清空</button>
+        </div>
+      </section>
+
+      <div class="layout">
+        <section class="panel grid-panel">
+          <div class="panel-head">
+            <h3 id="groupTitle">全部设备</h3>
+            <div class="chips" id="roomChips"></div>
+            <div class="head-tools" id="headTools"></div>
+          </div>
+
+          <!-- 广播控制台 -->
+          <div class="tiles" id="tiles"></div>
+
+          <!-- 智慧农场 -->
+          <div class="view-body" id="viewFarm" hidden>
+            <div class="farm-status" id="farmStatus"></div>
+            <div class="metrics" id="farmMetrics"></div>
+            <div class="farm-chart" id="farmChart"></div>
+            <div class="farm-log">
+              <h4>指令记录 <small>最近 8 条 · 开发板轮询后自动下发</small></h4>
+              <div class="log-list" id="farmLog"></div>
+            </div>
+          </div>
+
+          <!-- API 接口 -->
+          <div class="view-body" id="viewApi" hidden>
+            <div class="api-list" id="apiList"></div>
+            <div class="api-guide">
+              <h4>开发板对接流程</h4>
+              <ol class="steps">
+                <li>上电后 <b>POST /api/farm/nodes</b> 注册节点（建议用 MAC 末 6 位作为节点 ID）</li>
+                <li>定时 <b>POST /api/farm/telemetry</b> 上报传感器数据（JSON）</li>
+                <li>每隔 3~5 秒 <b>GET /api/farm/commands?node=你的ID</b> 轮询待执行指令</li>
+                <li>执行完成后 <b>POST /api/farm/commands/{id}/ack</b> 回执结果</li>
+              </ol>
+              <div class="sample-tabs" id="sampleTabs"></div>
+              <pre class="code-block"><code id="sampleCode"></code></pre>
+              <div class="row gap">
+                <button class="mini" id="btnCopySample" type="button">复制示例代码</button>
+                <button class="mini" id="btnCopyBase2" type="button">复制 Base URL</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel cmd-panel">
+          <h3 id="cmdPanelTitle">指令编辑</h3>
+
+          <!-- 广播控制台侧栏 -->
+          <div id="cmdHome">
+            <div class="field">
+              <label for="cmdMode">指令类型</label>
+              <div class="select-wrap">
+                <select id="cmdMode">
+                  <option value="wol">广播指令 · WOL 魔术包</option>
+                  <option value="raw">广播指令 · 自定义 HEX</option>
+                </select>
+                <span data-icon="chevron"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="cmdTarget">目标设备</label>
+              <div class="select-wrap">
+                <select id="cmdTarget"></select>
+                <span data-icon="chevron"></span>
+              </div>
+            </div>
+
+            <div class="params">
+              <label>广播地址<input type="text" id="cmdBroadcast" spellcheck="false"></label>
+              <label>端口<input type="number" id="cmdPort" min="1" max="65535"></label>
+              <label>次数<input type="number" id="cmdRepeat" min="1" max="20"></label>
+            </div>
+
+            <div class="raw-box" id="cmdRawBox" hidden>
+              <label for="cmdPayload">自定义广播指令（HEX）</label>
+              <textarea id="cmdPayload" rows="3" spellcheck="false" placeholder="FFFFFFFFFFFF22314D04A81F..."></textarea>
+            </div>
+
+            <button class="send-btn" id="btnSend" type="button">发送广播</button>
+            <button class="send-btn outline-danger" id="btnShutdownSel" type="button">远程关机（SSH）</button>
+
+            <div class="cmd-actions">
+              <button class="mini" id="btnEditSel" type="button">编辑按钮</button>
+              <button class="mini" id="btnDupSel" type="button">复制</button>
+              <button class="mini danger" id="btnDelSel" type="button">删除</button>
+            </div>
+
+            <p class="cmd-tip" id="cmdTip">选择磁贴后点击「发送广播」。目标为分组或全部时，按每个按钮自身的配置发送。</p>
+          </div>
+
+          <!-- 智慧农场侧栏 -->
+          <div id="cmdFarm" hidden>
+            <div class="field">
+              <label for="fcNode">目标节点</label>
+              <div class="select-wrap">
+                <select id="fcNode"></select>
+                <span data-icon="chevron"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label>注册新节点</label>
+              <div class="row">
+                <input type="text" id="fcNewNode" placeholder="节点 ID，如 node-a1" spellcheck="false">
+                <button class="mini" id="btnNodeAdd" type="button">注册</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="fcAction">控制指令</label>
+              <div class="select-wrap">
+                <select id="fcAction"></select>
+                <span data-icon="chevron"></span>
+              </div>
+            </div>
+            <div class="field" id="fcParams"></div>
+            <div class="field">
+              <label for="fcPayload">附加参数（JSON，可选）</label>
+              <textarea id="fcPayload" rows="2" spellcheck="false" placeholder='{"pin": 4}'></textarea>
+            </div>
+
+            <button class="send-btn" id="btnFarmSend" type="button">下发指令</button>
+
+            <div class="cmd-actions">
+              <button class="mini" id="btnFarmSim" type="button">生成演示数据</button>
+              <button class="mini" id="btnFarmRefresh" type="button">刷新</button>
+            </div>
+
+            <p class="cmd-tip">指令写入队列后，开发板轮询 <b>GET /api/farm/commands</b> 取走执行，再通过 <b>/ack</b> 回执；无硬件时可点「生成演示数据」预览面板。</p>
+          </div>
+
+          <!-- API 侧栏 -->
+          <div id="cmdApi" hidden>
+            <div class="field">
+              <label for="apiGroupSel">接口分组</label>
+              <div class="select-wrap">
+                <select id="apiGroupSel"></select>
+                <span data-icon="chevron"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label>筛选接口</label>
+              <input type="text" id="apiSearch" placeholder="方法 / 路径 / 关键字" spellcheck="false">
+            </div>
+            <div class="field">
+              <label>Base URL</label>
+              <input type="text" id="apiBase" readonly spellcheck="false">
+            </div>
+
+            <button class="send-btn" id="btnCopyDoc" type="button">复制接口清单</button>
+
+            <div class="cmd-actions">
+              <button class="mini" id="btnCopyTelemetry" type="button">复制上报示例</button>
+              <button class="mini" id="btnFetchDocs" type="button">重新加载</button>
+            </div>
+
+            <p class="cmd-tip">全部接口为 <b>局域网内调用、无鉴权</b>，请求头统一使用 <b>Content-Type: application/json</b>，响应统一为 <b>{ ok, data } / { ok:false, error }</b>。</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 按钮编辑弹窗 -->
+<div class="modal" id="editorModal" hidden>
+  <div class="modal-mask" data-close></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+    <div class="modal-head">
+      <h2 id="editorTitle">新增按钮</h2>
+      <button class="ghost-icon" data-close aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>名称</label>
+        <input type="text" id="fName" maxlength="40" placeholder="例如：客厅主机">
+      </div>
+      <div class="field">
+        <label>图标</label>
+        <div class="icon-grid" id="fIconGrid"></div>
+      </div>
+      <div class="field two">
+        <div>
+          <label>分组</label>
+          <input type="text" id="fRoom" list="roomList" maxlength="24" placeholder="例如：客厅">
+          <datalist id="roomList"></datalist>
+        </div>
+        <div>
+          <label>主题色</label>
+          <div class="color-grid" id="fColorGrid"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>指令类型</label>
+        <div class="seg" id="fMode">
+          <button type="button" data-mode="wol" class="on">标准 WOL 魔术包</button>
+          <button type="button" data-mode="raw">自定义广播指令</button>
+        </div>
+      </div>
+
+      <div id="wolBlock">
+        <div class="field">
+          <label>MAC 地址</label>
+          <input type="text" id="fMac" placeholder="22:31:4d:04:a8:1f" spellcheck="false" autocapitalize="off">
+          <p class="hint">支持 : - . 分隔或连续 12 位十六进制</p>
+        </div>
+        <div class="field">
+          <label>SecureOn 密码（可选）</label>
+          <input type="text" id="fSecureOn" placeholder="留空表示不使用" spellcheck="false">
+        </div>
+      </div>
+
+      <div id="rawBlock" hidden>
+        <div class="field">
+          <label>自定义广播指令（HEX）</label>
+          <textarea id="fPayload" rows="4" spellcheck="false" placeholder="FFFFFFFFFFFF 22314D04A81F ..."></textarea>
+          <div class="row gap">
+            <button class="mini" id="btnGenHex" type="button">由 MAC 生成魔术包</button>
+            <button class="mini" id="btnCopyHex" type="button">复制</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field two">
+        <div>
+          <label>广播地址</label>
+          <div class="row">
+            <input type="text" id="fBroadcast" placeholder="255.255.255.255 或 ff02::1%eth0" spellcheck="false">
+            <button class="mini" id="btnPickBc" type="button">自动</button>
+          </div>
+          <div class="bc-list" id="bcList" hidden></div>
+        </div>
+        <div>
+          <label>端口</label>
+          <input type="number" id="fPort" min="1" max="65535" placeholder="9">
+        </div>
+      </div>
+
+      <div class="field two">
+        <div>
+          <label>发送次数</label>
+          <input type="number" id="fRepeat" min="1" max="20" placeholder="1">
+        </div>
+        <div>
+          <label>在线检测端口</label>
+          <input type="number" id="fProbePort" min="0" max="65535" placeholder="留空 = 用 SSH 端口">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>检测主机（IP 或域名）</label>
+        <div class="row gap">
+          <input type="text" id="fHost" placeholder="例如：192.168.1.10 或 2001:db8::10" spellcheck="false">
+          <button class="mini" id="btnTestProbe" type="button">测试</button>
+        </div>
+        <p class="hint">填写后按钮显示在线 / 离线。自动模式依次尝试「端口 TCP → 局域网 ARP / IPv6 NDP → ICMP ping」：
+          <b>检测端口留空时会自动用下面的 SSH 端口（默认 22）</b>，只要目标机开着 SSH，就能准确判断在线（TCP 握手不受缓存影响，最可靠）。</p>
+        <p class="hint" id="probeResult" style="white-space:pre-line"></p>
+      </div>
+
+      <div class="field">
+        <label>检测方式</label>
+        <div class="select-wrap">
+          <select id="fProbeMode">
+            <option value="auto">自动（端口 → 局域网 ARP/NDP → ping）</option>
+            <option value="tcp">仅端口 TCP（SSH 端口，最准）</option>
+            <option value="arp">仅局域网 ARP/NDP（同网段，严格判定）</option>
+            <option value="ping">仅 ICMP ping</option>
+          </select>
+          <span data-icon="chevron"></span>
+        </div>
+      </div>
+
+      <div class="ssh-box">
+        <div class="ssh-head">
+          <span data-icon="power" data-size="16"></span>
+          <b>远程关机（SSH）</b>
+          <small>需目标机已开启 SSH 服务</small>
+        </div>
+        <div class="field">
+          <label>设备系统分类</label>
+          <div class="select-wrap">
+            <select id="fOsType"></select>
+            <span data-icon="chevron"></span>
+          </div>
+          <p class="hint" id="fOsNote"></p>
+        </div>
+        <div class="field two">
+          <div>
+            <label>SSH 端口</label>
+            <input type="number" id="fSshPort" min="1" max="65535" placeholder="22">
+          </div>
+          <div>
+            <label>SSH 用户名</label>
+            <input type="text" id="fSshUser" placeholder="root / administrator" spellcheck="false">
+          </div>
+        </div>
+        <div class="field">
+          <label>SSH 密码</label>
+          <input type="password" id="fSshPassword" placeholder="留空则使用密钥认证"
+                 spellcheck="false" autocomplete="new-password">
+          <p class="hint">密码仅保存在 NAS 本地数据文件中，用于 SSH 登录；请勿在共享设备上使用</p>
+        </div>
+        <div class="field">
+          <label>关机命令（按分类自动填充，可修改）</label>
+          <textarea id="fSshCommand" rows="2" spellcheck="false"
+                    placeholder="echo {PASSWORD} | sudo -S -p '' shutdown -h now"></textarea>
+          <div class="row gap">
+            <button class="mini" id="btnResetCmd" type="button">恢复预设命令</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>备注</label>
+        <input type="text" id="fNote" maxlength="120" placeholder="可选">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="mini" id="btnTest" type="button">试发一次</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" data-close type="button">取消</button>
+      <button class="send-btn small" id="btnSave" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-mask" data-close></div>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h2 id="settingsTitle">设置</h2>
+      <button class="ghost-icon" data-close aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>主题</label>
+        <div class="seg" id="sTheme">
+          <button type="button" data-theme="auto">跟随系统</button>
+          <button type="button" data-theme="light">明亮</button>
+          <button type="button" data-theme="dark">暗色</button>
+        </div>
+      </div>
+      <div class="field two">
+        <div>
+          <label>默认广播地址</label>
+          <input type="text" id="sBroadcast" placeholder="255.255.255.255 或 ff02::1%eth0" spellcheck="false">
+        </div>
+        <div>
+          <label>默认端口</label>
+          <input type="number" id="sPort" min="1" max="65535">
+        </div>
+      </div>
+      <div class="field two">
+        <div>
+          <label>默认发送次数</label>
+          <input type="number" id="sRepeat" min="1" max="20">
+        </div>
+        <div>
+          <label>磁贴列数</label>
+          <div class="select-wrap">
+            <select id="sColumns">
+              <option value="0">自动</option>
+              <option value="2">2 列</option>
+              <option value="3">3 列</option>
+              <option value="4">4 列</option>
+            </select>
+            <span data-icon="chevron"></span>
+          </div>
+        </div>
+      </div>
+      <div class="field switches">
+        <label class="switch-row" id="rowProbe">
+          <span class="switch-label">在线状态探测</span>
+          <b class="switch-state">已关闭</b>
+          <input type="checkbox" id="sProbe">
+          <i class="switch-track"></i>
+        </label>
+        <label class="switch-row" id="rowConfirm">
+          <span class="switch-label">发送广播前二次确认</span>
+          <b class="switch-state">已关闭</b>
+          <input type="checkbox" id="sConfirm">
+          <i class="switch-track"></i>
+        </label>
+      </div>
+      <div class="field">
+        <label>分组管理 <small class="hint-inline">按住左侧手柄拖拽排序 · 改名称 · 删除后按钮并入「默认」</small></label>
+        <div class="room-editor" id="sRooms"></div>
+        <div class="row gap">
+          <input type="text" id="sNewRoom" maxlength="24" placeholder="新增分组名称，例如：阳台" spellcheck="false">
+          <button class="mini" id="btnAddRoom" type="button">新增分组</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>账号与安全 <small class="hint-inline">公网远程访问时请使用强密码，并妥善保管</small></label>
+        <div class="field two">
+          <div>
+            <label>登录账号</label>
+            <input type="text" id="sAuthUser" spellcheck="false" autocomplete="username" placeholder="管理员账号">
+          </div>
+          <div>
+            <label>当前密码</label>
+            <input type="password" id="sAuthOld" autocomplete="current-password" placeholder="修改资料时需先验证">
+          </div>
+        </div>
+        <div class="field two">
+          <div>
+            <label>新密码</label>
+            <input type="password" id="sAuthNew" autocomplete="new-password" placeholder="留空表示不修改，至少 8 位">
+          </div>
+          <div>
+            <label>确认新密码</label>
+            <input type="password" id="sAuthNew2" autocomplete="new-password" placeholder="再次输入新密码">
+          </div>
+        </div>
+        <div class="row gap wrap">
+          <button class="mini" id="btnSaveAccount" type="button">保存账号设置</button>
+          <button class="mini ghost" id="btnLogout" type="button">退出登录</button>
+        </div>
+        <label>设备令牌 <small class="hint-inline">开发板上报数据专用，请勿泄露或外传</small></label>
+        <div class="row gap wrap">
+          <input type="text" id="sDeviceToken" spellcheck="false" readonly>
+          <button class="mini" id="btnCopyToken" type="button">复制</button>
+          <button class="mini danger" id="btnGenToken" type="button">重新生成</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>数据管理</label>
+        <div class="row gap wrap">
+          <button class="mini" id="btnExport" type="button">导出配置</button>
+          <button class="mini" id="btnImport" type="button">导入配置</button>
+          <button class="mini danger" id="btnReset" type="button">恢复默认</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <p class="hint">服务端口 <b>8899</b>，当前访问地址：<span id="sHostHint"></span></p>
+    </div>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn ghost" data-close type="button">关闭</button>
+      <button class="send-btn small" id="btnSaveSettings" type="button">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="modal-mask" data-close></div>
+  <div class="modal-panel narrow" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2 id="confirmTitle">确认</h2></div>
+    <div class="modal-body"><p id="confirmText"></p></div>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn ghost" id="btnConfirmNo" type="button">取消</button>
+      <button class="send-btn small danger" id="btnConfirmYes" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 登录 / 首次初始化 -->
+<div class="gate" id="loginGate" hidden>
+  <div class="gate-card">
+    <div class="gate-brand">
+      <span class="gate-logo"><span data-icon="power" data-size="26"></span></span>
+      <div>
+        <h1>山屿智控</h1>
+        <p id="gateSub">智控面板 · 请登录后操作</p>
+      </div>
+    </div>
+
+    <div class="gate-notice" id="gateNotice" hidden></div>
+
+    <form id="setupForm" hidden autocomplete="off">
+      <p class="gate-tip">首次使用请先创建管理员账号：账号为 3-32 位字母、数字或 . _ - @，密码至少 8 位。凭据保存在 NAS 的数据目录中，升级或重装应用都不会丢失。</p>
+      <label class="gate-field">
+        <span>管理员账号</span>
+        <input type="text" id="setupUser" value="admin" spellcheck="false" autocomplete="username">
+      </label>
+      <label class="gate-field">
+        <span>登录密码</span>
+        <input type="password" id="setupPass" autocomplete="new-password" placeholder="至少 8 位，建议字母 + 数字">
+      </label>
+      <label class="gate-field">
+        <span>确认密码</span>
+        <input type="password" id="setupPass2" autocomplete="new-password" placeholder="再次输入密码">
+      </label>
+      <button class="send-btn block" id="setupSubmit" type="submit">创建并进入</button>
+    </form>
+
+    <form id="loginForm" autocomplete="on">
+      <label class="gate-field">
+        <span>账号</span>
+        <input type="text" id="loginUser" spellcheck="false" autocomplete="username" placeholder="管理员账号">
+      </label>
+      <label class="gate-field">
+        <span>密码</span>
+        <input type="password" id="loginPass" autocomplete="current-password" placeholder="登录密码">
+      </label>
+      <label class="gate-remember"><input type="checkbox" id="loginRemember"> 记住我（30 天免登录）</label>
+      <button class="send-btn block" id="loginSubmit" type="submit">登 录</button>
+    </form>
+
+    <p class="gate-foot" id="gateFoot"></p>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

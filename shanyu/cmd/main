@@ -1,0 +1,155 @@
+#!/bin/bash
+# 山屿智控 · 服务主控（start / stop / status）
+set -u
+
+APP_NAME="${TRIM_APPNAME:-ShanYu-Collection}"
+APP_ROOT="/var/apps/${APP_NAME}"
+APP_DEST="${TRIM_APPDEST:-${APP_ROOT}/target}"
+PKG_VAR="${TRIM_PKGVAR:-${APP_ROOT}/var}"
+PKG_ETC="${TRIM_PKGETC:-${APP_ROOT}/etc}"
+LOG_FILE="${PKG_VAR}/shanyu.log"
+PID_FILE="${PKG_VAR}/shanyu.pid"
+# 安装向导写入的初始管理员账号（明文），服务启动后导入一次即删除
+BOOTSTRAP_FILE="${PKG_VAR}/shanyu-bootstrap.json"
+SERVER="${APP_DEST}/server/shanyu_server.py"
+WWW_DIR="${APP_DEST}/www"
+PORT="${TRIM_SERVICE_PORT:-8899}"
+SHARE_DIR="${APP_ROOT}/shares/shanyu-data"
+ERR_LOG="${TRIM_TEMP_LOGFILE:-/dev/stdout}"
+
+mkdir -p "${PKG_VAR}" 2>/dev/null || true
+
+# 定位 python3
+PY=""
+for candidate in /usr/bin/python3 /bin/python3 /usr/local/bin/python3 python3 python; do
+    if command -v "${candidate}" >/dev/null 2>&1; then
+        PY="${candidate}"
+        break
+    fi
+done
+
+# 数据目录：优先使用共享目录（卸载/升级均保留），失败时回落到 var
+data_dir() {
+    if mkdir -p "${SHARE_DIR}" 2>/dev/null && [ -d "${SHARE_DIR}" ]; then
+        echo "${SHARE_DIR}"
+    else
+        mkdir -p "${PKG_VAR}/data" 2>/dev/null || true
+        echo "${PKG_VAR}/data"
+    fi
+}
+
+is_running() {
+    if [ -f "${PID_FILE}" ]; then
+        pid="$(cat "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
+        if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then
+            return 0
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    return 1
+}
+
+wait_ready() {
+    [ -n "${PY}" ] || return 1
+    "${PY}" - "${PORT}" <<'PYEOF'
+import socket, sys, time
+port = int(sys.argv[1])
+for _ in range(60):
+    for host in ("::1", "127.0.0.1"):
+        try:
+            with socket.create_connection((host, port), timeout=0.5):
+                sys.exit(0)
+        except OSError:
+            continue
+    time.sleep(0.25)
+sys.exit(1)
+PYEOF
+}
+
+start_app() {
+    if is_running; then
+        exit 0
+    fi
+
+    if [ -z "${PY}" ]; then
+        echo "未找到 python3，无法启动 山屿智控 服务！请在飞牛系统上安装 python3。" > "${ERR_LOG}"
+        exit 1
+    fi
+    if [ ! -f "${SERVER}" ]; then
+        echo "服务程序不存在：${SERVER}" > "${ERR_LOG}"
+        exit 1
+    fi
+
+    DATA_DIR="$(data_dir)"
+    mkdir -p "${PKG_ETC}" 2>/dev/null || true
+
+    nohup "${PY}" "${SERVER}" \
+        --host "${SHANYU_BIND_HOST:-::}" \
+        --port "${PORT}" \
+        --data "${DATA_DIR}" \
+        --www "${WWW_DIR}" \
+        --etc "${PKG_ETC}" \
+        --bootstrap "${BOOTSTRAP_FILE}" \
+        >> "${LOG_FILE}" 2>&1 &
+
+    echo $! > "${PID_FILE}"
+    sleep 1
+
+    if wait_ready; then
+        exit 0
+    fi
+
+    echo "山屿智控 启动失败，请查看日志：${LOG_FILE}" > "${ERR_LOG}"
+    if [ -f "${PID_FILE}" ]; then
+        kill -9 "$(cat "${PID_FILE}")" 2>/dev/null || true
+        rm -f "${PID_FILE}"
+    fi
+    exit 1
+}
+
+stop_app() {
+    if [ -f "${PID_FILE}" ]; then
+        pid="$(cat "${PID_FILE}" 2>/dev/null | tr -d '[:space:]')"
+        if [ -n "${pid}" ] && kill -0 "${pid}" 2>/dev/null; then
+            kill -TERM "${pid}" 2>/dev/null || true
+            count=0
+            while kill -0 "${pid}" 2>/dev/null && [ "${count}" -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            if kill -0 "${pid}" 2>/dev/null; then
+                kill -KILL "${pid}" 2>/dev/null || true
+            fi
+        fi
+        rm -f "${PID_FILE}"
+    fi
+    # 兜底：按端口清理残留进程
+    if command -v fuser >/dev/null 2>&1; then
+        fuser -k "${PORT}/tcp" >/dev/null 2>&1 || true
+    fi
+    exit 0
+}
+
+case "${1:-}" in
+    start)
+        start_app
+        ;;
+    stop)
+        stop_app
+        ;;
+    restart|reload)
+        stop_app
+        sleep 1
+        start_app
+        ;;
+    status)
+        if is_running; then
+            exit 0
+        fi
+        exit 3
+        ;;
+    *)
+        echo "用法: $0 {start|stop|restart|status}" > "${ERR_LOG}"
+        exit 1
+        ;;
+esac

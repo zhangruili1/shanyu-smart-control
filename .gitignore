@@ -1,0 +1,11 @@
+cert/
+*.key
+*.csr
+*.crt
+*.p12
+tools/
+.codebuddy/
+__pycache__/
+*.pyc
+.DS_Store
+*.log

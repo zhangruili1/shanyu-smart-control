@@ -1,0 +1,66 @@
+#!/bin/bash
+# 安装后初始化：创建目录、写入安装向导默认值
+set -u
+
+APP_NAME="${TRIM_APPNAME:-ShanYu-Collection}"
+APP_ROOT="/var/apps/${APP_NAME}"
+PKG_VAR="${TRIM_PKGVAR:-${APP_ROOT}/var}"
+PKG_ETC="${TRIM_PKGETC:-${APP_ROOT}/etc}"
+PKG_TMP="${TRIM_PKGTMP:-${APP_ROOT}/tmp}"
+LOG_FILE="${PKG_VAR}/shanyu.log"
+SHARE_DIR="${APP_ROOT}/shares/shanyu-data"
+
+mkdir -p "${PKG_VAR}" "${PKG_ETC}" "${PKG_TMP}" "${SHARE_DIR}" 2>/dev/null || true
+chmod +x "${APP_ROOT}/cmd/"* 2>/dev/null || true
+
+BROADCAST="${wizard_broadcast:-255.255.255.255}"
+WOL_PORT="${wizard_wol_port:-9}"
+REPEAT="${wizard_repeat:-1}"
+THEME="${wizard_theme:-auto}"
+PROBE="${wizard_probe:-true}"
+
+ADMIN_USER="${wizard_admin_user:-}"
+ADMIN_PASS="${wizard_admin_pass:-}"
+
+if [ "${PROBE}" = "true" ] || [ "${PROBE}" = "1" ]; then
+    PROBE_JSON="true"
+else
+    PROBE_JSON="false"
+fi
+
+cat > "${PKG_ETC}/runtime.json" <<EOF
+{
+    "broadcast": "${BROADCAST}",
+    "wolPort": ${WOL_PORT},
+    "repeat": ${REPEAT},
+    "theme": "${THEME}",
+    "probeEnabled": ${PROBE_JSON}
+}
+EOF
+
+# 初始管理员账号：交给服务端在首次启动时加盐哈希后落盘（明文文件用一次即删除）
+if [ -n "${ADMIN_USER}" ] && [ -n "${ADMIN_PASS}" ]; then
+    PY=""
+    for candidate in /usr/bin/python3 /bin/python3 /usr/local/bin/python3 python3; do
+        if command -v "${candidate}" >/dev/null 2>&1; then
+            PY="${candidate}"
+            break
+        fi
+    done
+    if [ -n "${PY}" ]; then
+        "${PY}" - "${PKG_VAR}/shanyu-bootstrap.json" "${ADMIN_USER}" "${ADMIN_PASS}" <<'PYEOF'
+import json, os, sys
+path, user, pwd = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"username": user, "password": pwd}, fh)
+    os.chmod(path, 0o600)
+except OSError as exc:
+    print("写入初始账号失败：%s" % exc, file=sys.stderr)
+PYEOF
+        echo "$(date '+%Y-%m-%d %H:%M:%S') - [install] 已设置初始管理员账号 ${ADMIN_USER}" >> "${LOG_FILE}" 2>/dev/null || true
+    fi
+fi
+
+echo "$(date '+%Y-%m-%d %H:%M:%S') - [install] 山屿智控 安装完成（广播 ${BROADCAST}，端口 ${WOL_PORT}）" >> "${LOG_FILE}" 2>/dev/null || true
+exit 0

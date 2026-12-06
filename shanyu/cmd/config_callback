@@ -1,0 +1,43 @@
+#!/bin/bash
+# 配置后：写入新的默认参数并重启服务使其生效
+set -u
+
+APP_NAME="${TRIM_APPNAME:-ShanYu-Collection}"
+APP_ROOT="/var/apps/${APP_NAME}"
+PKG_VAR="${TRIM_PKGVAR:-${APP_ROOT}/var}"
+PKG_ETC="${TRIM_PKGETC:-${APP_ROOT}/etc}"
+LOG_FILE="${PKG_VAR}/shanyu.log"
+
+mkdir -p "${PKG_ETC}" "${PKG_VAR}" 2>/dev/null || true
+
+BROADCAST="${wizard_broadcast:-${BROADCAST:-255.255.255.255}}"
+WOL_PORT="${wizard_wol_port:-${WOL_PORT:-9}}"
+REPEAT="${wizard_repeat:-${REPEAT:-1}}"
+THEME="${wizard_theme:-${THEME:-auto}}"
+PROBE="${wizard_probe:-${PROBE:-true}}"
+
+if [ "${PROBE}" = "true" ] || [ "${PROBE}" = "1" ]; then
+    PROBE_JSON="true"
+else
+    PROBE_JSON="false"
+fi
+
+cat > "${PKG_ETC}/runtime.json" <<EOF
+{
+    "broadcast": "${BROADCAST}",
+    "wolPort": ${WOL_PORT},
+    "repeat": ${REPEAT},
+    "theme": "${THEME}",
+    "probeEnabled": ${PROBE_JSON}
+}
+EOF
+
+echo "$(date '+%Y-%m-%d %H:%M:%S') - [config] 默认广播 ${BROADCAST}，端口 ${WOL_PORT}，主题 ${THEME}" >> "${LOG_FILE}" 2>/dev/null || true
+
+# 若服务正在运行则重启以应用配置
+if [ -x "${APP_ROOT}/cmd/main" ]; then
+    if "${APP_ROOT}/cmd/main" status >/dev/null 2>&1; then
+        "${APP_ROOT}/cmd/main" restart >> "${LOG_FILE}" 2>&1 || true
+    fi
+fi
+exit 0

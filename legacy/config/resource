@@ -1,0 +1,12 @@
+{
+    "data-share": {
+        "shares": [
+            {
+                "name": "shanyu-data",
+                "permission": {
+                    "rw": ["shanyu"]
+                }
+            }
+        ]
+    }
+}

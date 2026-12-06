@@ -1,0 +1,63 @@
+#!/bin/bash
+# 安装前检查：确认 Python3 与端口可用
+set -u
+
+ERR_LOG="${TRIM_TEMP_LOGFILE:-/dev/stdout}"
+PORT="${TRIM_SERVICE_PORT:-8899}"
+
+PY=""
+for candidate in /usr/bin/python3 /bin/python3 /usr/local/bin/python3 python3 python; do
+    if command -v "${candidate}" >/dev/null 2>&1; then
+        PY="${candidate}"
+        break
+    fi
+done
+
+if [ -z "${PY}" ]; then
+    echo "未检测到 Python3。山屿智控 依赖系统自带的 python3 运行服务，请先安装后再重试。" > "${ERR_LOG}"
+    exit 1
+fi
+
+PY_VER="$("${PY}" -c 'import sys;print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
+case "${PY_VER}" in
+    3.*) ;;
+    *)
+        echo "检测到的 Python 版本为 ${PY_VER:-未知}，需要 Python 3.6 及以上版本。" > "${ERR_LOG}"
+        exit 1
+        ;;
+esac
+
+if "${PY}" - "${PORT}" <<'PYEOF'
+import socket, sys
+port = int(sys.argv[1])
+s = None
+try:
+    s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    if hasattr(socket, "IPV6_V6ONLY"):
+        try:
+            s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        except OSError:
+            pass
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(("::", port))
+except OSError:
+    # IPv6 不可用时仍要检查 IPv4 端口
+    try:
+        if s is not None:
+            s.close()
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind(("0.0.0.0", port))
+    except OSError:
+        sys.exit(1)
+finally:
+    if s is not None:
+        s.close()
+sys.exit(0)
+PYEOF
+then
+    exit 0
+else
+    echo "端口 ${PORT} 已被占用，请关闭占用该端口的程序后重新安装。" > "${ERR_LOG}"
+    exit 1
+fi
