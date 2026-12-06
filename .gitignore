@@ -9,3 +9,5 @@ __pycache__/
 *.pyc
 .DS_Store
 *.log
+/shanyu/*.fpk
+/legacy/*.fpk
