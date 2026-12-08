@@ -42,6 +42,7 @@
         <button class="rail-btn" data-view="home" data-scope="online" title="仅在线设备"><span data-icon="wifi"></span></button>
         <button class="rail-btn" data-view="farm" title="智慧农场 · 环境监测"><span data-icon="sprout"></span></button>
         <button class="rail-btn" data-view="api" title="API 接口 · 开发板对接"><span data-icon="code"></span></button>
+        <button class="rail-btn" data-view="docs" title="使用文档 · 内置指南"><span data-icon="book"></span></button>
         <button class="rail-btn" id="railRefresh" title="刷新"><span data-icon="refresh"></span></button>
       </nav>
       <div class="rail-spacer"></div>
@@ -113,6 +114,14 @@
               </div>
             </div>
           </div>
+
+          <!-- 使用文档 -->
+          <div class="view-body" id="viewDocs" hidden>
+            <div class="docs-layout">
+              <nav class="docs-nav" id="docsNav"></nav>
+              <article class="doc-article" id="docArticle"></article>
+            </div>
+          </div>
         </section>
 
         <aside class="panel cmd-panel">
@@ -150,7 +159,7 @@
             </div>
 
             <button class="send-btn" id="btnSend" type="button">发送广播</button>
-            <button class="send-btn outline-danger" id="btnShutdownSel" type="button">远程关机（SSH）</button>
+            <button class="send-btn outline-danger" id="btnShutdownSel" type="button">远程关机</button>
 
             <div class="cmd-actions">
               <button class="mini" id="btnEditSel" type="button">编辑按钮</button>
@@ -227,6 +236,12 @@
 
             <p class="cmd-tip">全部接口为 <b>局域网内调用、无鉴权</b>，请求头统一使用 <b>Content-Type: application/json</b>，响应统一为 <b>{ ok, data } / { ok:false, error }</b>。</p>
           </div>
+
+          <!-- 文档侧栏 -->
+          <div id="cmdDocs" hidden>
+            <p class="cmd-tip">内置文档为离线内容，无网络时也可查阅。点击左侧文档标题切换阅读。</p>
+            <div class="doc-quick" id="docQuick"></div>
+          </div>
         </aside>
       </div>
     </div>
@@ -245,6 +260,9 @@
     </button>
     <button class="tab-btn" data-view="api" type="button">
       <span data-icon="code"></span><i>接口</i>
+    </button>
+    <button class="tab-btn" data-view="docs" type="button">
+      <span data-icon="book"></span><i>文档</i>
     </button>
   </nav>
 </div>

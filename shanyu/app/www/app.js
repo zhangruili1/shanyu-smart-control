@@ -49,6 +49,7 @@
     leaf: '<path d="M20.2 3.6C11.4 3.8 5.4 8.2 5.4 15c0 1.6.5 3.1 1.3 4.3"/><path d="M20.2 3.6c0 8.6-3.5 13.9-10.1 14.7"/><path d="M8 20.6c1.6-2.2 3.5-4.1 5.7-5.5"/>',
     sprout: '<path d="M12 21v-7.2"/><path d="M12 13.8c0-3.4 2.7-6.1 6.1-6.1 0 3.4-2.7 6.1-6.1 6.1z"/><path d="M12 13.8c0-3.4-2.7-6.1-6.1-6.1 0 3.4 2.7 6.1 6.1 6.1z"/>',
     code: '<path d="M9.4 7.2L4.6 12l4.8 4.8M14.6 7.2l4.8 4.8-4.8 4.8"/>',
+    book: '<path d="M4.6 5.2A2.4 2.4 0 0 1 7 2.8h11.4v15H7a2.4 2.4 0 0 0-2.4 2.4z"/><path d="M4.6 18.2A2.4 2.4 0 0 1 7 15.8h11.4"/>',
     activity: '<path d="M3.6 12.4h3.4l2.2-6 3.6 12 2.4-6h5.2"/>'
   };
 
@@ -96,7 +97,9 @@
     docs: null,
     apiGroup: "all",
     apiQuery: "",
-    apiSample: "esp32"
+    apiSample: "esp32",
+    // 内置使用文档
+    docId: "wol-bios"
   };
 
   var draft = null;
@@ -683,6 +686,10 @@
       $("heroSub").textContent = "API 接口中心 · 共 " + total2 + " 个接口 · 供后续开发板固件对接调用";
       return;
     }
+    if (state.view === "docs") {
+      $("heroSub").textContent = "使用文档 · 共 " + GUIDES.length + " 篇 · 离线内置，随时查阅";
+      return;
+    }
     var total = state.devices.length;
     var probe = state.devices.filter(function (d) { return d.host; });
     var online = probe.filter(isOnline).length;
@@ -701,9 +708,10 @@
     var titles = { all: "全部设备", rooms: "按分组浏览", online: "在线设备" };
     if (state.view === "farm") titles = { all: "环境监测", rooms: "环境监测", online: "环境监测" };
     if (state.view === "api") titles = { all: "接口清单", rooms: "接口清单", online: "接口清单" };
+    if (state.view === "docs") titles = { all: "内置文档", rooms: "内置文档", online: "内置文档" };
     $("groupTitle").textContent = titles[state.scope] || "全部设备";
     var appTitle = state.view === "farm" ? "智慧农场"
-      : (state.view === "api" ? "接口中心" : "设备控制");
+      : (state.view === "api" ? "接口中心" : (state.view === "docs" ? "使用文档" : "设备控制"));
     $("appbarTitle").textContent = appTitle;
   }
 
@@ -772,8 +780,10 @@
     $("btnSend").textContent = d ? "发送广播" : "发送广播（全部设备）";
     var sshReady = !!(d && d.host && d.sshUser);
     $("btnShutdownSel").disabled = !sshReady;
-    $("btnShutdownSel").textContent = sshReady
-      ? "远程关机（" + osLabel(d.osType) + "）" : "远程关机（需配置 SSH）";
+    $("btnShutdownSel").textContent = "远程关机";
+    $("btnShutdownSel").title = sshReady
+      ? "向目标主机发送 SSH 关机指令（" + osLabel(d.osType) + "）"
+      : "请先在按钮里配置检测主机、SSH 用户名与密码";
   }
 
   function selectDevice(id, silent) {
@@ -794,8 +804,55 @@
   var VIEW_TITLES = {
     home: '山屿智控 <span>局域网唤醒 · 远程关机</span>',
     farm: '山屿智控 <span>智慧农场</span>',
-    api: '山屿智控 <span>接口中心</span>'
+    api: '山屿智控 <span>接口中心</span>',
+    docs: '山屿智控 <span>使用文档</span>'
   };
+
+  var GUIDES = [
+    {
+      id: "wol-bios",
+      title: "常见主板开启网络唤醒（WOL）",
+      desc: "BIOS / 网卡 / 系统三层设置",
+      html: '<h3>常见主板开启网络唤醒（WOL）</h3>'
+        + '<p class="doc-lead">WOL 需要主板、网卡、系统三处都开启；缺任意一处都可能唤醒失败。</p>'
+        + '<h4>1. BIOS / UEFI 通用设置</h4>'
+        + '<ol><li>开机反复按 <code>Del</code> / <code>F2</code> 进入 BIOS。</li>'
+        + '<li>在 <code>Advanced</code> / <code>Power Management</code> 中找到 <code>Wake on LAN</code>、<code>Power on by PCI-E</code> 或 <code>PCI-E Device Wake</code>，设为 <code>Enabled</code>。</li>'
+        + '<li>关闭 <code>ERP Ready</code> / <code>ErP</code> 节能（开启会切断网卡待机供电）。</li>'
+        + '<li>保存退出：<code>F10</code> → Yes。</li></ol>'
+        + '<h4>2. 常见品牌入口</h4>'
+        + '<ul><li>华硕：Advanced → APM → Power on by PCI-E/PCI = Enabled</li>'
+        + '<li>技嘉：Power Management → Wake on LAN = Enabled</li>'
+        + '<li>微星：Settings → Advanced → Power Management → Wake on LAN</li>'
+        + '<li>华擎：Advanced → North Bridge → Wake on LAN</li>'
+        + '<li>服务器 / 工作站：优先配置 BMC / IPMI 远程开机，WOL 作为备用</li></ul>'
+        + '<h4>3. 操作系统内设置</h4>'
+        + '<p><b>Windows</b>：设备管理器 → 网络适配器 → 网卡属性 → 电源管理 → 勾选「允许此设备唤醒计算机」；「高级」里把 <code>Wake on LAN</code> / <code>Green Ethernet</code> 设为 Enabled。</p>'
+        + '<p><b>Linux</b>：执行 <code>sudo ethtool eth0 | grep -i wake</code>，看到 <code>Wake-on: g</code> 即已开启；否则执行 <code>sudo ethtool -s eth0 wol g</code>（把 eth0 换成实际网卡名）。</p>'
+        + '<div class="doc-note">关机后请保持网线连接，交换机/路由器端口不要断电；部分节能路由器会阻断魔术包，可把目标机接在主路由器 LAN 口。</div>'
+    },
+    {
+      id: "broadcast-ssh",
+      title: "获取广播地址与远程关机设置",
+      desc: "目标网段计算 · SSH 关机配置",
+      html: '<h3>获取广播地址与远程关机设置</h3>'
+        + '<p class="doc-lead">广播地址决定魔术包发往哪个网段；SSH 信息决定远程关机能否下发。</p>'
+        + '<h4>1. 计算广播地址</h4>'
+        + '<p>广播地址 = IP 与子网掩码按位或。例：<code>192.168.1.10</code> / <code>255.255.255.0</code> → <code>192.168.1.255</code>。</p>'
+        + '<h4>2. 在各系统查看</h4>'
+        + '<ul><li>Windows：<code>ipconfig /all</code>，查看 IPv4 地址与子网掩码。</li>'
+        + '<li>Linux / macOS：<code>ip -4 addr</code> 或 <code>ifconfig</code>。</li>'
+        + '<li>本机一键获取：应用 <b>设置 → 网卡自动</b>，会列出各网卡 IP / 掩码 / 广播地址；IPv6 网络用 <code>ff02::1%网卡名</code>。</li></ul>'
+        + '<h4>3. 目标主机 SSH 关机设置</h4>'
+        + '<ol><li>目标机开启 SSH 服务（Linux 安装 ssh-server，Windows 启用 OpenSSH Server）。</li>'
+        + '<li>在按钮编辑页填写「检测主机」= 目标机 IP，「SSH 端口」默认 22，「用户名 / 密码」。</li>'
+        + '<li>设备系统分类选 Linux / Ubuntu / Debian (sudo)，命令预设为 <code>echo 密码 | sudo -S shutdown -h now</code>；密码含特殊字符时可改用 sudo 免密。</li>'
+        + '<li>先点「测试」确认 TCP / ARP / NDP 在线，再点「远程关机」。</li></ol>'
+        + '<h4>4. 排查</h4>'
+        + '<p>抓包确认广播是否发出：<code>tcpdump -i any udp port 9</code>。若目标机收不到，检查广播地址、防火墙与交换机端口隔离。</p>'
+        + '<div class="doc-note">远程关机属于高风险操作，请先用一台可随时开机的小型主机测试，避免误关生产设备。</div>'
+    }
+  ];
 
   /* 视图状态持久化：刷新后回到上次的面板 / 分组 / 选中项 */
   var LS_VIEW = "shanyu.view";
@@ -808,7 +865,8 @@
         room: state.room,
         selectedId: state.selectedId,
         farmNode: state.farmNode,
-        farmMetric: state.farmMetric
+        farmMetric: state.farmMetric,
+        docId: state.docId
       }));
     } catch (e) { /* 隐私模式下不可用则忽略 */ }
   }
@@ -822,17 +880,53 @@
     }
   }
 
+  function renderDocs() {
+    var nav = $("docsNav");
+    var quick = $("docQuick");
+    var article = $("docArticle");
+    nav.innerHTML = "";
+    quick.innerHTML = "";
+    GUIDES.forEach(function (guide) {
+      var on = guide.id === state.docId;
+      var tab = el("button", "doc-tab" + (on ? " on" : ""));
+      tab.type = "button";
+      var title = el("b", "", guide.title);
+      var desc = el("small", "", guide.desc);
+      tab.appendChild(title);
+      tab.appendChild(desc);
+      tab.addEventListener("click", function () {
+        state.docId = guide.id;
+        renderDocs();
+      });
+      nav.appendChild(tab);
+
+      var quickBtn = el("button", "mini" + (on ? " on" : ""), guide.title);
+      quickBtn.type = "button";
+      quickBtn.addEventListener("click", function () {
+        state.docId = guide.id;
+        renderDocs();
+      });
+      quick.appendChild(quickBtn);
+    });
+    var active = GUIDES.filter(function (g) { return g.id === state.docId; })[0] || GUIDES[0];
+    article.innerHTML = active.html;
+  }
+
   function applyView() {
     var isHome = state.view === "home";
     var isFarm = state.view === "farm";
     var isApi = state.view === "api";
+    var isDocs = state.view === "docs";
     $("tiles").hidden = !isHome;
     $("viewFarm").hidden = !isFarm;
     $("viewApi").hidden = !isApi;
+    $("viewDocs").hidden = !isDocs;
     $("cmdHome").hidden = !isHome;
     $("cmdFarm").hidden = !isFarm;
     $("cmdApi").hidden = !isApi;
-    $("cmdPanelTitle").textContent = isHome ? "指令编辑" : (isFarm ? "指令下发" : "接口信息");
+    $("cmdDocs").hidden = !isDocs;
+    $("cmdPanelTitle").textContent = isHome ? "指令编辑"
+      : (isFarm ? "指令下发" : (isDocs ? "使用文档" : "接口信息"));
     $("heroTitle").innerHTML = VIEW_TITLES[state.view] || VIEW_TITLES.home;
     $("btnSearch").hidden = !isHome;
     $("abSearch").hidden = !isHome;
@@ -852,6 +946,8 @@
     } else if (state.view === "farm") {
       renderFarm();
       renderFarmPanel();
+    } else if (state.view === "docs") {
+      renderDocs();
     } else {
       renderApi();
     }
@@ -2666,11 +2762,12 @@
       // 恢复上次所在的面板 / 分组 / 选中项
       var savedView = loadViewState();
       if (savedView) {
-        if (["home", "farm", "api"].indexOf(savedView.view) >= 0) state.view = savedView.view;
+        if (["home", "farm", "api", "docs"].indexOf(savedView.view) >= 0) state.view = savedView.view;
         if (["all", "rooms", "online"].indexOf(savedView.scope) >= 0) state.scope = savedView.scope;
         if (savedView.room) state.room = savedView.room;
         if (savedView.farmNode) state.farmNode = savedView.farmNode;
         if (savedView.farmMetric) state.farmMetric = savedView.farmMetric;
+        if (savedView.docId) state.docId = savedView.docId;
         if (state.room !== "all" && roomsOf().indexOf(state.room) < 0) state.room = "all";
       }
       state.selectedId = (savedView && savedView.selectedId && deviceById(savedView.selectedId))

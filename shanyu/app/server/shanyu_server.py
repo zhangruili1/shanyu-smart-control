@@ -43,7 +43,7 @@ except ImportError:  # pragma: no cover - 非 Linux 环境
 
 APP_ID = "ShanYu-Collection"
 APP_NAME = "山屿智控"
-VERSION = "1.4.1"
+VERSION = "1.4.6"
 DATA_VERSION = 1
 DEFAULT_MAC = "22:31:4d:04:a8:1f"
 MAX_PAYLOAD_BYTES = 4096

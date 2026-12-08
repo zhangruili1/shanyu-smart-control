@@ -710,6 +710,39 @@ svg { display: block; width: 22px; height: 22px; }
 .api-guide .code-block { max-height: 340px; overflow-y: auto; }
 .api-list { padding-right: 4px; }
 
+/* ---------- 使用文档 ---------- */
+.docs-layout { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 18px; align-items: start; }
+.docs-nav { display: flex; flex-direction: column; gap: 10px; }
+.doc-tab {
+  text-align: left; padding: 12px 14px; border-radius: 14px; cursor: pointer;
+  border: 1.5px solid var(--line); background: var(--panel-2); color: var(--text);
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.doc-tab:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.doc-tab.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.doc-tab b { display: block; font-size: 13.5px; line-height: 1.5; margin-bottom: 4px; }
+.doc-tab small { font-size: 11.5px; color: var(--text-3); }
+.doc-article {
+  padding: 20px 22px; border-radius: 18px; border: 1.5px solid var(--line);
+  background: var(--panel-2); max-height: 620px; overflow-y: auto; line-height: 1.8;
+}
+.doc-article h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.4; }
+.doc-article .doc-lead { margin: 0 0 18px; font-size: 12.5px; color: var(--text-3); }
+.doc-article h4 { margin: 20px 0 8px; font-size: 14px; color: var(--accent); }
+.doc-article p, .doc-article li { font-size: 13px; color: var(--text-2); }
+.doc-article ol, .doc-article ul { margin: 8px 0; padding-left: 20px; }
+.doc-article li { margin: 4px 0; }
+.doc-article code {
+  padding: 2px 6px; border-radius: 6px; background: var(--accent-soft);
+  color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+}
+.doc-article .doc-note {
+  margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0; background: var(--accent-soft); font-size: 12.5px; color: var(--text-2);
+}
+.doc-quick { display: flex; flex-direction: column; gap: 8px; }
+.doc-quick button { text-align: left; white-space: normal; line-height: 1.5; }
+
 /* ---------- 指令编辑面板 ---------- */
 .cmd-panel h3 { margin: 0 0 16px; font-size: 15px; font-weight: 700; }
 .field { margin-bottom: 14px; }
@@ -1187,6 +1220,8 @@ textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, C
   /* 桌面端的部件让位给移动端导航 */
   .chrome-pill, .topbar { display: none; }
   .rail { display: none !important; }
+  .docs-layout { grid-template-columns: 1fr; }
+  .doc-article { max-height: none; }
 
   .page { padding: 0 0 calc(84px + env(safe-area-inset-bottom)); min-height: 100dvh; }
 
